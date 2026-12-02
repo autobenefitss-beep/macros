@@ -129,7 +129,7 @@
       <div><label>Días de gimnasio / semana</label><input id="fDias" type="number" inputmode="numeric" min="0" max="7"></div>
       <div><label>Minutos por sesión</label><input id="fMin" type="number" inputmode="numeric" step="5"></div>
       <div><label>Tipo de entreno</label><select id="fTipo"><option value="ppl">Pesas · Push/Pull/Pierna</option><option value="fullbody">Pesas · Full body / torso-pierna</option><option value="cardio">Pesas + cardio</option></select></div>
-      <div><label>Intensidad</label><select id="fInt"><option value="3.5">Tranquila (descansos largos)</option><option value="4.5">Fuerza pesada (RIR 0-1, descansos 3-5 min)</option><option value="5">Normal</option><option value="6">Alta (poco descanso)</option></select></div>
+      <div><label>Intensidad</label><select id="fInt"><option value="3.5">Pesas con descansos largos (3-5 min)</option><option value="5">Normal (descansos 1-2 min)</option><option value="6">Alta (circuitos, poco descanso)</option></select></div>
       <div><label>Pasos al día (media)</label><input id="fPasos" type="number" inputmode="numeric" step="500"></div>
       <div><label>Trabajo / estudio</label><select id="fTrabajo"><option value="0">Sentado</option><option value="100">De pie parte del día</option><option value="250">Físico</option></select></div>
     </div>
@@ -224,14 +224,16 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 
 // ---------------- datos ----------------
 const CLAVE_LS = 'mis_macros_v1';
-const POR_DEFECTO = { perfil: { sexo: 'h', edad: 22, peso: 70, altura: 180, dias: 5, min: 75, tipo: 'ppl', int: 4.5, pasos: 8000, trabajo: 0 },
-  objetivo: { modo: 'sup175', ajuste: 0, protKg: 1.45, grasaKg: 0.5 }, entradas: [], pesos: [], v: 2 };
+const POR_DEFECTO = { perfil: { sexo: 'h', edad: 22, peso: 70, altura: 180, dias: 5, min: 85, tipo: 'ppl', int: 3.5, pasos: 8000, trabajo: 0 },
+  objetivo: { modo: 'sup175', ajuste: 0, protKg: 1.45, grasaKg: 0.5 }, entradas: [], pesos: [], v: 3 };
 let D;
 try { D = Object.assign(structuredClone(POR_DEFECTO), JSON.parse(localStorage.getItem(CLAVE_LS) || '{}')); } catch (e) { D = structuredClone(POR_DEFECTO); }
 D.perfil = Object.assign({}, POR_DEFECTO.perfil, D.perfil); D.objetivo = Object.assign({}, POR_DEFECTO.objetivo, D.objetivo);
 // v2 (02/12): 5 días a RIR 1 con descansos de 3-5 min y superávit de +175 kcal
 let vGuardada = 2; try { const g = JSON.parse(localStorage.getItem(CLAVE_LS) || 'null'); if (g) vGuardada = g.v || 1; } catch (e) {}
-if (vGuardada < 2) { Object.assign(D.perfil, { dias: 5, min: 75, int: 4.5 }); Object.assign(D.objetivo, { modo: 'sup175', ajuste: 0 }); D.v = 2; guardar(); }
+// v3 (02/12): rutina real ≈ 87 series/semana, ~4,75 min por serie con descanso → ~85 min y MET 3,5
+if (vGuardada === 2) { Object.assign(D.perfil, { min: 85, int: 3.5 }); D.v = 3; guardar(); }
+if (vGuardada < 2) { Object.assign(D.perfil, { dias: 5, min: 85, int: 3.5 }); Object.assign(D.objetivo, { modo: 'sup175', ajuste: 0 }); D.v = 3; guardar(); }
 function guardar() { try { localStorage.setItem(CLAVE_LS, JSON.stringify(D)); } catch (e) { alert('No queda espacio en el navegador. Descarga una copia y borra fotos antiguas.'); } }
 
 // ---------------- cálculos ----------------
