@@ -89,6 +89,9 @@
   .plan ul li span { color: var(--suave); font-size: 13px; }
   .pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; } .pills button { flex: none; font: inherit; font-size: 14px; background: var(--panel2); color: var(--texto); border: 1.5px solid transparent; border-radius: 999px; padding: 8px 14px; cursor: pointer; } .pills button.on { border-color: var(--acento); background: #221f45; }
   .recientes { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; } .recientes button { flex: none; font: inherit; font-size: 13px; background: var(--panel2); color: var(--texto); border: 0; border-radius: 10px; padding: 8px 10px; cursor: pointer; max-width: 180px; text-align: left; } .recientes button small { display: block; color: var(--suave); }
+  .card.prod { display: flex; gap: 12px; align-items: center; cursor: pointer; padding: 12px; }
+  .prod img, .prod .sinfotop { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex: none; background: var(--panel2); display: grid; place-items: center; font-size: 24px; }
+  .prod .info { flex: 1; min-width: 0; } .prod .info > span { display: block; margin-top: 2px; }
   .toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #fff; color: #111; padding: 10px 16px; border-radius: 12px; font-weight: 600; z-index: 80; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.on { opacity: 1; }
   @media (max-width: 420px) { .resumenhoy { grid-template-columns: 124px 1fr; gap: 12px; } .anillo { width: 124px; height: 124px; } .anillo .dentro b { font-size: 25px; } .grid4 { grid-template-columns: repeat(2, 1fr); } .objetivo-big b { font-size: 17px; } }
@@ -108,6 +111,17 @@
   <div class="card" id="recientesCard" hidden><h3>Repetir algo reciente</h3><div class="recientes" id="recientes"></div></div>
   <div id="comidasHoy"></div>
   <button class="fab" id="fab" aria-label="Añadir comida">+</button>
+</section>
+
+<!-- ================= PRODUCTOS ================= -->
+<section id="productos">
+  <h2>Mis productos</h2>
+  <div class="card">
+    <p class="suave" style="margin-top:0">Guarda lo que comes a menudo con los datos de su etiqueta. Al añadir una comida lo eliges, pones los gramos y sale <b style="color:var(--texto)">exacto</b>. La IA también los usa cuando escribes «una lata de mi atún».</p>
+    <button class="btn pri ancho" id="pNuevo">+ Nuevo producto</button>
+  </div>
+  <input id="pBuscar" placeholder="Buscar producto…" autocomplete="off" style="margin-bottom:12px">
+  <div id="pLista"></div>
 </section>
 
 <!-- ================= RESUMEN ================= -->
@@ -189,6 +203,7 @@
   <h2>Cómo funciona</h2>
   <div class="card suave" style="font-size:15px">
     <p style="margin-top:0"><b style="color:var(--texto)">Añadir comida:</b> haz una foto del plato o de la etiqueta nutricional (o las dos) y escribe la cantidad si la sabes («200 g de pollo», «media pizza»). La IA calcula kcal y macros, y puedes corregir cualquier número antes de guardar.</p>
+    <p><b style="color:var(--texto)">Mis productos:</b> guarda una vez lo que comes a menudo (foto de la tabla nutricional) y luego solo eliges el producto y los gramos. Es lo más exacto.</p>
     <p><b style="color:var(--texto)">Precisión:</b> con etiqueta + gramos es casi exacto. Con solo la foto de un plato es una estimación (±15-20 %): pesar el arroz, la pasta y el aceite es lo que más mejora el resultado.</p>
     <p style="margin-bottom:0"><b style="color:var(--texto)">Mantenimiento real:</b> con tu peso diario y lo que registras, la web calcula cuántas kcal gastas de verdad (si comes X y tu peso no cambia, X es tu mantenimiento).</p>
   </div>
@@ -199,6 +214,7 @@
 
 <nav class="tabs">
   <button data-s="hoy" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoy</button>
+  <button data-s="productos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>Productos</button>
   <button data-s="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen</button>
   <button data-s="objetivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>Objetivo</button>
   <button data-s="dietas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M17 3c-2 2-2 6 0 8v10"/></svg>Dietas</button>
@@ -225,9 +241,10 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 // ---------------- datos ----------------
 const CLAVE_LS = 'mis_macros_v1';
 const POR_DEFECTO = { perfil: { sexo: 'h', edad: 22, peso: 70, altura: 180, dias: 5, min: 85, tipo: 'ppl', int: 3.5, pasos: 8000, trabajo: 0 },
-  objetivo: { modo: 'sup175', ajuste: 0, protKg: 1.45, grasaKg: 0.5 }, entradas: [], pesos: [], v: 3 };
+  objetivo: { modo: 'sup175', ajuste: 0, protKg: 1.45, grasaKg: 0.5 }, entradas: [], pesos: [], productos: [], v: 3 };
 let D;
 try { D = Object.assign(structuredClone(POR_DEFECTO), JSON.parse(localStorage.getItem(CLAVE_LS) || '{}')); } catch (e) { D = structuredClone(POR_DEFECTO); }
+if (!Array.isArray(D.productos)) D.productos = [];
 D.perfil = Object.assign({}, POR_DEFECTO.perfil, D.perfil); D.objetivo = Object.assign({}, POR_DEFECTO.objetivo, D.objetivo);
 // v2 (02/12): 5 días a RIR 1 con descansos de 3-5 min y superávit de +175 kcal
 let vGuardada = 2; try { const g = JSON.parse(localStorage.getItem(CLAVE_LS) || 'null'); if (g) vGuardada = g.v || 1; } catch (e) {}
@@ -324,13 +341,16 @@ function abrirEntrada(e) {
   borrador = e ? structuredClone(e) : { id: null, fecha: diaVista, comida: comidaPorHora(), nombre: '', items: [], kcal: 0, p: 0, g: 0, c: 0, fibra: 0, gramos: 0, foto: '', notas: '' };
   borrador.fotosIA = []; pintaModal(); $('#modal').classList.add('on'); document.body.style.overflow = 'hidden';
 }
-function cerrarModal() { $('#modal').classList.remove('on'); document.body.style.overflow = ''; borrador = null; }
+function cerrarModal() { $('#modal').classList.remove('on'); document.body.style.overflow = ''; borrador = null; prodB = null; }
 $('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') cerrarModal(); });
 function pintaModal() {
   const b = borrador, nuevo = !b.id;
   $('#hoja').innerHTML = `<div class="fila entre"><h3 style="margin:0;font-size:18px">${nuevo ? 'Añadir comida' : 'Editar'}</h3><button class="icono" id="mCerrar">✕</button></div>
     <div class="grid2" style="margin-top:12px"><div><label>Comida</label><select id="mComida">${COMIDAS.map((c) => `<option ${c === b.comida ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
       <div><label>Día</label><input type="date" id="mFecha" value="${b.fecha}" max="${hoyISO()}"></div></div>
+    ${D.productos.length ? `<label style="margin-top:12px">Mis productos (exacto: elige y pon los gramos)</label>
+    <input id="mBuscaP" placeholder="Buscar en mis productos…" autocomplete="off" value="${ESC(b.buscaP || '')}">
+    <div class="recientes" id="mProds" style="margin-top:8px">${chipsProd(b.buscaP)}</div>` : ''}
     <label style="margin-top:12px">Fotos del plato o de la etiqueta nutricional</label>
     <div class="fotos" id="mFotos">${(b.fotosIA || []).map((f, i) => `<img src="${f.prev}" data-i="${i}" alt="">`).join('')}${!b.fotosIA.length && b.foto ? `<img src="${b.foto}" alt="">` : ''}
       <label class="add">📷<br>Añadir<input type="file" id="mFile" accept="image/*" multiple hidden></label></div>
@@ -348,6 +368,11 @@ function pintaModal() {
   $('#mFile').onchange = async (ev) => { for (const f of [...ev.target.files].slice(0, 4 - b.fotosIA.length)) b.fotosIA.push(await prepararFoto(f)); b.texto = $('#mTexto').value; pintaModal(); };
   $('#mFotos').onclick = (ev) => { const im = ev.target.closest('img[data-i]'); if (im && confirm('¿Quitar esta foto?')) { b.fotosIA.splice(+im.dataset.i, 1); b.texto = $('#mTexto').value; pintaModal(); } };
   $('#mIA').onclick = calcularIA;
+  if (D.productos.length) {
+    $('#mBuscaP').oninput = (ev) => { b.buscaP = ev.target.value; $('#mProds').innerHTML = chipsProd(b.buscaP); };
+    $('#mProds').onclick = (ev) => { const c = ev.target.closest('[data-prod]'); if (!c) return; const p = prodPor(c.dataset.prod);
+      b.items = b.items.filter((it) => it.nombre || +it.kcal); b.items.push(itemDeProd(p, p.racionG || 100)); pintaResultado(); toast(`${p.nombre} añadido: ajusta los gramos`); };
+  }
   $('#mGuardar').onclick = guardarEntrada;
   if (!nuevo) $('#mBorrar').onclick = () => { if (confirm('¿Borrar esta comida?')) { D.entradas = D.entradas.filter((e) => e.id !== b.id); guardar(); cerrarModal(); pintaTodo(); toast('Borrada'); } };
 }
@@ -366,7 +391,9 @@ function pintaResultado() {
   tot();
   $('#mNombre').oninput = (ev) => { b.nombre = ev.target.value; };
   $('#mRes tbody').oninput = (ev) => { const tr = ev.target.closest('tr[data-i]'); if (!tr) return; const it = b.items[+tr.dataset.i], k = ev.target.dataset.k, v = ev.target.value;
-    if (k === 'gramos' && it.gramos > 0 && +v > 0 && !it._manual) { const f = +v / it.gramos; ['kcal', 'proteina', 'grasa', 'carbohidratos', 'fibra'].forEach((m) => { it[m] = (+it[m] || 0) * f; });
+    const pg = k === 'gramos' && it.prodId && prodPor(it.prodId);
+    if (pg) { Object.assign(it, itemDeProd(pg, +v || 0), { nombre: it.nombre }); tr.querySelectorAll('input').forEach((inp) => { if (inp.dataset.k !== 'gramos' && inp.dataset.k !== 'nombre') inp.value = r1(it[inp.dataset.k]); }); }
+    else if (k === 'gramos' && it.gramos > 0 && +v > 0 && !it._manual) { const f = +v / it.gramos; ['kcal', 'proteina', 'grasa', 'carbohidratos', 'fibra'].forEach((m) => { it[m] = (+it[m] || 0) * f; });
       tr.querySelectorAll('input').forEach((inp) => { if (inp.dataset.k !== 'gramos' && inp.dataset.k !== 'nombre') inp.value = r1(it[inp.dataset.k]); }); }
     it[k] = k === 'nombre' ? v : +v; if (k !== 'gramos' && k !== 'nombre') it._manual = false; tot(); };
   $('#mRes tbody').onclick = (ev) => { const q = ev.target.closest('[data-quitar]'); if (q) { b.items.splice(+q.dataset.quitar, 1); pintaResultado(); } };
@@ -384,9 +411,9 @@ async function calcularIA() {
   const bt = $('#mIA'); bt.disabled = true; bt.innerHTML = '<span class="spinner"></span>Calculando… (10-20 s)'; $('#mIAEstado').innerHTML = '';
   try {
     const r = await fetch(IA_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clave: IA_CLAVE, modo: 'analizar', texto: b.texto, fotos: b.fotosIA.map((f) => ({ mime: 'image/jpeg', data: f.ia.split(',')[1] })) }) });
+      body: JSON.stringify({ clave: IA_CLAVE, modo: 'analizar', texto: b.texto, productos: D.productos.map((p) => ({ nombre: p.nombre, marca: p.marca, unidad: p.unidad, kcal: p.kcal, proteina: p.p, grasa: p.g, carbohidratos: p.c, racion: p.racion, racionG: p.racionG })), fotos: b.fotosIA.map((f) => ({ mime: 'image/jpeg', data: f.ia.split(',')[1] })) }) });
     const j = await r.json(); if (j.error || !j.items) throw new Error(j.error || 'Sin resultado');
-    b.items = j.items.map((it) => ({ nombre: it.nombre, gramos: +it.gramos || 0, kcal: +it.kcal || 0, proteina: +it.proteina || 0, grasa: +it.grasa || 0, carbohidratos: +it.carbohidratos || 0, fibra: +it.fibra || 0 }));
+    b.items = j.items.map((it) => ({ nombre: it.nombre, gramos: +it.gramos || 0, kcal: +it.kcal || 0, proteina: +it.proteina || 0, grasa: +it.grasa || 0, carbohidratos: +it.carbohidratos || 0, fibra: +it.fibra || 0, prodId: (D.productos.find((p) => NORM(it.nombre).includes(NORM(p.nombre))) || {}).id }));
     b.nombre = j.nombre || b.nombre; b.iaInfo = { nombre: j.nombre, confianza: j.confianza, notas: j.notas };
     if (b.fotosIA[0]) b.foto = b.fotosIA[0].prev;
     pintaResultado();
@@ -403,8 +430,98 @@ function guardarEntrada() {
   const e = { id: b.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), fecha: b.fecha, comida: b.comida, nombre: b.nombre, gramos: r1(s.gramos), kcal: r1(s.kcal), p: r1(s.proteina), g: r1(s.grasa), c: r1(s.carbohidratos), fibra: r1(s.fibra),
     items: b.items.map(({ _manual, ...it }) => it), foto: b.foto || '', texto: b.texto || '', notas: b.iaInfo ? b.iaInfo.notas || '' : (b.notas || '') };
   const i = D.entradas.findIndex((x) => x.id === e.id); if (i >= 0) D.entradas[i] = e; else D.entradas.push(e);
+  if (!b.id) e.items.forEach((it) => { const p = it.prodId && prodPor(it.prodId); if (p) p.usos = (p.usos || 0) + 1; });
   D.entradas.sort((a, b2) => (a.fecha + COMIDAS.indexOf(a.comida)) < (b2.fecha + COMIDAS.indexOf(b2.comida)) ? -1 : 1);
   guardar(); diaVista = e.fecha; cerrarModal(); pintaTodo(); toast('Guardado ✓');
+}
+
+// ---------------- MIS PRODUCTOS ----------------
+const NORM = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const prodPor = (id) => D.productos.find((p) => p.id === id);
+function itemDeProd(p, g) { const f = g / 100; return { nombre: p.nombre + (p.marca ? ` (${p.marca})` : ''), gramos: g, kcal: p.kcal * f, proteina: p.p * f, grasa: p.g * f, carbohidratos: p.c * f, fibra: (p.fibra || 0) * f, prodId: p.id }; }
+const buscaProd = (q) => { const n = NORM(q); return D.productos.filter((p) => !n || NORM(p.nombre + ' ' + (p.marca || '')).includes(n)); };
+function chipsProd(q) {
+  const l = buscaProd(q).sort((a, b) => (b.usos || 0) - (a.usos || 0)).slice(0, 15);
+  return l.map((p) => `<button data-prod="${p.id}">${ESC(p.nombre)}<small>${p.racionG ? `${ESC(p.racion || 'Ración')} · ${r0(p.kcal * p.racionG / 100)} kcal` : `${r0(p.kcal)} kcal / 100 ${p.unidad || 'g'}`}</small></button>`).join('') || '<span class="suave peq">Ninguno coincide.</span>';
+}
+function pintaProductos() {
+  const l = buscaProd($('#pBuscar').value).sort((a, b) => NORM(a.nombre) < NORM(b.nombre) ? -1 : 1), u = (p) => p.unidad || 'g';
+  $('#pLista').innerHTML = l.map((p) => `<div class="card prod" data-pid="${p.id}">${p.foto ? `<img src="${p.foto}" alt="">` : '<div class="sinfotop">📦</div>'}
+    <div class="info"><b>${ESC(p.nombre)}</b>${p.marca ? ` <span class="suave peq" style="display:inline">· ${ESC(p.marca)}</span>` : ''}
+      <span class="chipm">100 ${u(p)}: <b>${r0(p.kcal)}</b> kcal · <span style="color:var(--p)">P</span><b>${r1(p.p)}</b> <span style="color:var(--c)">C</span><b>${r1(p.c)}</b> <span style="color:var(--g)">G</span><b>${r1(p.g)}</b></span>
+      ${p.racionG ? `<span class="suave peq">${ESC(p.racion || 'Ración')} = ${r0(p.racionG)} ${u(p)} · ${r0(p.kcal * p.racionG / 100)} kcal</span>` : ''}</div>
+    <button class="btn mini" data-addp="${p.id}">+ Comida</button></div>`).join('')
+    || `<div class="card suave" style="text-align:center;padding:24px">${D.productos.length ? 'Ningún producto coincide.' : 'Aún no tienes productos.<br>Pulsa <b style="color:var(--texto)">+ Nuevo producto</b> y haz una foto a la tabla nutricional.'}</div>`;
+}
+$('#pBuscar').oninput = pintaProductos;
+$('#pNuevo').onclick = () => abrirProducto(null);
+$('#pLista').onclick = (ev) => {
+  const a = ev.target.closest('[data-addp]');
+  if (a) { const p = prodPor(a.dataset.addp); abrirEntrada(null); borrador.items = [itemDeProd(p, p.racionG || 100)]; pintaResultado(); return; }
+  const c = ev.target.closest('[data-pid]'); if (c) abrirProducto(prodPor(c.dataset.pid));
+};
+let prodB = null;
+function abrirProducto(p) {
+  prodB = p ? structuredClone(p) : { id: null, nombre: '', marca: '', unidad: 'g', kcal: 0, p: 0, c: 0, g: 0, fibra: 0, racion: '', racionG: 0, foto: '', usos: 0 };
+  prodB.fotosIA = []; pintaProdModal(); $('#modal').classList.add('on'); document.body.style.overflow = 'hidden';
+}
+function pintaProdModal() {
+  const b = prodB, num = (k, lab) => `<div><label>${lab}</label><input data-pk="${k}" type="number" inputmode="decimal" step="0.1" min="0" value="${b[k] ? r1(b[k]) : ''}" placeholder="0"></div>`;
+  $('#hoja').innerHTML = `<div class="fila entre"><h3 style="margin:0;font-size:18px">${b.id ? 'Editar producto' : 'Nuevo producto'}</h3><button class="icono" id="pCerrar">✕</button></div>
+    <label style="margin-top:12px">Foto de la tabla nutricional (y del frontal, si quieres)</label>
+    <div class="fotos" id="pFotos">${b.fotosIA.map((f, i) => `<img src="${f.prev}" data-i="${i}" alt="">`).join('')}${!b.fotosIA.length && b.foto ? `<img src="${b.foto}" alt="">` : ''}
+      <label class="add">📷<br>Añadir<input type="file" id="pFile" accept="image/*" multiple hidden></label></div>
+    <label>Nombre y marca (sin foto, la IA busca sus valores)</label>
+    <input id="pTexto" autocomplete="off" placeholder="Ej.: Yogur proteico natural Hacendado" value="${ESC(b.texto || '')}">
+    <button class="btn pri ancho" style="margin-top:10px" id="pIA">✨ Leer con IA</button>
+    <div id="pIAEstado">${b.iaInfo ? `<div class="aviso ${b.iaInfo.confianza === 'alta' ? 'azul' : ''}">Confianza ${ESC(b.iaInfo.confianza || '—')}${b.iaInfo.notas ? `<br><span class="peq">${ESC(b.iaInfo.notas)}</span>` : ''}<br><span class="peq">Compara con la etiqueta antes de guardar.</span></div>` : ''}</div>
+    <div class="grid2" style="margin-top:12px"><div><label>Nombre</label><input data-pk="nombre" value="${ESC(b.nombre)}"></div><div><label>Marca</label><input data-pk="marca" value="${ESC(b.marca)}"></div></div>
+    <div class="fila" style="margin:14px 0 2px;gap:8px"><b>Valores por 100</b><select data-pk="unidad" style="width:auto;padding:6px 10px">${['g', 'ml'].map((x) => `<option ${x === b.unidad ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+    <div class="grid3">${num('kcal', 'kcal')}${num('p', 'Proteína')}${num('c', 'Carbohidratos')}${num('g', 'Grasa')}${num('fibra', 'Fibra')}</div>
+    <div class="suave peq" id="pCheck" style="margin-top:6px"></div>
+    <div class="grid2" style="margin-top:8px"><div><label>Ración (opcional)</label><input data-pk="racion" placeholder="1 lata, 1 yogur…" value="${ESC(b.racion)}"></div>${num('racionG', 'Gramos de la ración')}</div>
+    <div class="fila" style="margin-top:14px">${b.id ? '<button class="btn mal" id="pBorrar">Borrar</button>' : ''}<button class="btn ok" style="flex:1" id="pGuardar">Guardar producto</button></div>`;
+  const chk = () => { const c = b.p * 4 + b.c * 4 + b.g * 9 + (b.fibra || 0) * 2;
+    $('#pCheck').textContent = b.kcal && Math.abs(c - b.kcal) > Math.max(15, b.kcal * 0.1) ? `⚠️ Las kcal no cuadran con los macros (${r0(c)} kcal según P/C/G). Revisa los números.` : ''; };
+  chk();
+  $('#hoja').querySelectorAll('[data-pk]').forEach((el) => { el.oninput = el.onchange = () => { b[el.dataset.pk] = el.type === 'number' ? +el.value : el.value; chk(); }; });
+  $('#pTexto').oninput = (ev) => { b.texto = ev.target.value; };
+  $('#pCerrar').onclick = cerrarModal;
+  $('#pFile').onchange = async (ev) => { for (const f of [...ev.target.files].slice(0, 3 - b.fotosIA.length)) b.fotosIA.push(await prepararFoto(f)); pintaProdModal(); };
+  $('#pFotos').onclick = (ev) => { const im = ev.target.closest('img[data-i]'); if (im && confirm('¿Quitar esta foto?')) { b.fotosIA.splice(+im.dataset.i, 1); pintaProdModal(); } };
+  $('#pIA').onclick = leerEtiqueta;
+  $('#pGuardar').onclick = guardarProducto;
+  if (b.id) $('#pBorrar').onclick = () => { if (confirm('¿Borrar este producto? Las comidas ya guardadas no cambian.')) { D.productos = D.productos.filter((x) => x.id !== b.id); guardar(); cerrarModal(); pintaTodo(); toast('Borrado'); } };
+}
+async function leerEtiqueta() {
+  const b = prodB; b.texto = $('#pTexto').value.trim();
+  if (!b.texto && !b.fotosIA.length) { toast('Haz una foto de la etiqueta o escribe el producto'); return; }
+  const bt = $('#pIA'); bt.disabled = true; bt.innerHTML = '<span class="spinner"></span>Leyendo… (10-20 s)'; $('#pIAEstado').innerHTML = '';
+  try {
+    const r = await fetch(IA_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clave: IA_CLAVE, modo: 'etiqueta', texto: b.texto, fotos: b.fotosIA.map((f) => ({ mime: 'image/jpeg', data: f.ia.split(',')[1] })) }) });
+    const j = await r.json(); if (j.error || !j.por100) throw new Error(j.error || 'Sin resultado');
+    const q = j.por100;
+    Object.assign(b, { nombre: j.nombre || b.nombre, marca: j.marca || b.marca, unidad: j.unidad === 'ml' ? 'ml' : 'g', kcal: +q.kcal || 0, p: +q.proteina || 0, c: +q.carbohidratos || 0, g: +q.grasa || 0, fibra: +q.fibra || 0 });
+    if (j.racion && +j.racion.gramos) { b.racion = j.racion.descripcion || ''; b.racionG = +j.racion.gramos; }
+    b.iaInfo = { confianza: j.confianza, notas: j.notas }; if (b.fotosIA[0]) b.foto = b.fotosIA[0].prev;
+    pintaProdModal();
+  } catch (e) {
+    $('#pIAEstado').innerHTML = `<div class="aviso">No se ha podido leer: ${ESC(e.message)}. Prueba con una foto más cerca y recta de la tabla, o rellena los números a mano.</div>`;
+    bt.disabled = false; bt.innerHTML = '✨ Leer con IA';
+  }
+}
+function guardarProducto() {
+  const b = prodB; b.nombre = String(b.nombre || '').trim();
+  if (!b.nombre) { toast('Ponle un nombre'); return; }
+  if (!b.kcal && (b.p || b.c || b.g)) b.kcal = b.p * 4 + b.c * 4 + b.g * 9;
+  if (!b.kcal) { toast('Faltan las kcal por 100 g'); return; }
+  if (!b.foto && b.fotosIA[0]) b.foto = b.fotosIA[0].prev;
+  const { fotosIA, iaInfo, texto, ...p } = b;
+  p.id = p.id || 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  ['kcal', 'p', 'c', 'g', 'fibra', 'racionG'].forEach((k) => { p[k] = r1(p[k]); });
+  const i = D.productos.findIndex((x) => x.id === p.id); if (i >= 0) D.productos[i] = p; else D.productos.push(p);
+  guardar(); cerrarModal(); pintaTodo(); toast('Producto guardado ✓');
 }
 
 // ---------------- RESUMEN ----------------
@@ -620,7 +737,7 @@ function pintaAjustes() { const kb = Math.round((localStorage.getItem(CLAVE_LS) 
 $$('nav.tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('nav.tabs button').forEach((x) => x.classList.toggle('on', x === b)); $$('main section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.s));
   $('#fab').style.display = b.dataset.s === 'hoy' ? '' : 'none'; pintaTodo(); scrollTo(0, 0); }));
-function pintaTodo() { pintaHoy(); pintaResumen(); pintaObjetivo(); pintaDietas(); pintaAjustes(); }
+function pintaTodo() { pintaHoy(); pintaProductos(); pintaResumen(); pintaObjetivo(); pintaDietas(); pintaAjustes(); }
 pintaTodo();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
