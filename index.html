@@ -129,7 +129,7 @@
       <div><label>Días de gimnasio / semana</label><input id="fDias" type="number" inputmode="numeric" min="0" max="7"></div>
       <div><label>Minutos por sesión</label><input id="fMin" type="number" inputmode="numeric" step="5"></div>
       <div><label>Tipo de entreno</label><select id="fTipo"><option value="ppl">Pesas · Push/Pull/Pierna</option><option value="fullbody">Pesas · Full body / torso-pierna</option><option value="cardio">Pesas + cardio</option></select></div>
-      <div><label>Intensidad</label><select id="fInt"><option value="3.5">Tranquila (descansos largos)</option><option value="5">Normal</option><option value="6">Alta (poco descanso)</option></select></div>
+      <div><label>Intensidad</label><select id="fInt"><option value="3.5">Tranquila (descansos largos)</option><option value="4.5">Fuerza pesada (RIR 0-1, descansos 3-5 min)</option><option value="5">Normal</option><option value="6">Alta (poco descanso)</option></select></div>
       <div><label>Pasos al día (media)</label><input id="fPasos" type="number" inputmode="numeric" step="500"></div>
       <div><label>Trabajo / estudio</label><select id="fTrabajo"><option value="0">Sentado</option><option value="100">De pie parte del día</option><option value="250">Físico</option></select></div>
     </div>
@@ -224,11 +224,14 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('o
 
 // ---------------- datos ----------------
 const CLAVE_LS = 'mis_macros_v1';
-const POR_DEFECTO = { perfil: { sexo: 'h', edad: 22, peso: 70, altura: 180, dias: 3, min: 60, tipo: 'ppl', int: 5, pasos: 8000, trabajo: 0 },
-  objetivo: { modo: 'mant', ajuste: 0, protKg: 1.45, grasaKg: 0.5 }, entradas: [], pesos: [] };
+const POR_DEFECTO = { perfil: { sexo: 'h', edad: 22, peso: 70, altura: 180, dias: 5, min: 75, tipo: 'ppl', int: 4.5, pasos: 8000, trabajo: 0 },
+  objetivo: { modo: 'sup175', ajuste: 0, protKg: 1.45, grasaKg: 0.5 }, entradas: [], pesos: [], v: 2 };
 let D;
 try { D = Object.assign(structuredClone(POR_DEFECTO), JSON.parse(localStorage.getItem(CLAVE_LS) || '{}')); } catch (e) { D = structuredClone(POR_DEFECTO); }
 D.perfil = Object.assign({}, POR_DEFECTO.perfil, D.perfil); D.objetivo = Object.assign({}, POR_DEFECTO.objetivo, D.objetivo);
+// v2 (02/12): 5 días a RIR 1 con descansos de 3-5 min y superávit de +175 kcal
+let vGuardada = 2; try { const g = JSON.parse(localStorage.getItem(CLAVE_LS) || 'null'); if (g) vGuardada = g.v || 1; } catch (e) {}
+if (vGuardada < 2) { Object.assign(D.perfil, { dias: 5, min: 75, int: 4.5 }); Object.assign(D.objetivo, { modo: 'sup175', ajuste: 0 }); D.v = 2; guardar(); }
 function guardar() { try { localStorage.setItem(CLAVE_LS, JSON.stringify(D)); } catch (e) { alert('No queda espacio en el navegador. Descarga una copia y borra fotos antiguas.'); } }
 
 // ---------------- cálculos ----------------
@@ -244,11 +247,11 @@ function mantenimiento(p = D.perfil) {
 }
 const MODOS = [
   { id: 'def20', t: 'Déficit fuerte', s: '−20 %', f: -0.20 }, { id: 'def15', t: 'Déficit', s: '−15 %', f: -0.15 }, { id: 'def10', t: 'Déficit suave', s: '−10 %', f: -0.10 },
-  { id: 'mant', t: 'Mantener', s: '0 %', f: 0 }, { id: 'sup5', t: 'Volumen limpio', s: '+5 %', f: 0.05 }, { id: 'sup10', t: 'Volumen', s: '+10 %', f: 0.10 },
+  { id: 'mant', t: 'Mantener', s: '0 %', f: 0 }, { id: 'sup175', t: 'Volumen limpio', s: '+175 kcal', f: 0, add: 175 }, { id: 'sup10', t: 'Volumen', s: '+10 %', f: 0.10 },
 ];
 function objetivo() {
   const m = tdeeUsado(), mo = MODOS.find((x) => x.id === D.objetivo.modo) || MODOS[3];
-  const kcal = Math.round((m * (1 + mo.f) + (+D.objetivo.ajuste || 0)) / 10) * 10;
+  const kcal = Math.round((m * (1 + mo.f) + (mo.add || 0) + (+D.objetivo.ajuste || 0)) / 10) * 10;
   const peso = D.perfil.peso, p = r0(D.objetivo.protKg * peso), g = r0(D.objetivo.grasaKg * peso);
   const c = Math.max(0, r0((kcal - p * 4 - g * 9) / 4));
   return { kcal, p, g, c, mant: m, mo };
@@ -481,7 +484,7 @@ function pintaObjetivo() {
   const aj = +D.objetivo.ajuste; $('#ajusteTxt').textContent = aj ? `${aj > 0 ? '+' : ''}${aj} kcal` : 'sin ajuste';
   $('#objBig').innerHTML = `<div><b style="color:var(--kcal)">${o.kcal}</b><span>kcal</span></div><div><b style="color:var(--p)">${o.p} g</b><span>proteína</span></div><div><b style="color:var(--c)">${o.c} g</b><span>carbohidratos</span></div><div><b style="color:var(--g)">${o.g} g</b><span>grasa</span></div>`;
   const dif = o.kcal - o.mant, semana = (dif * 7) / 7700, pctG = (o.g * 9) / o.kcal * 100, notas = [];
-  notas.push(dif === 0 ? 'Con esto tu peso debería mantenerse estable.' : `Cambio esperado: <b>${semana > 0 ? '+' : ''}${r1(semana)} kg por semana</b> (${dif > 0 ? '+' : ''}${dif} kcal/día respecto a tu mantenimiento de ${Math.round(o.mant / 10) * 10}).`);
+  notas.push(dif === 0 ? 'Con esto tu peso debería mantenerse estable.' : `Cambio esperado: <b>${semana > 0 ? '+' : ''}${r1(semana)} kg por semana</b> (${dif > 0 ? '+' : ''}${Math.round(dif)} kcal/día respecto a tu mantenimiento de ${Math.round(o.mant / 10) * 10}).`);
   if (semana < -0.7) notas.push('Bajar más de ~0,7 kg/semana (≈1 % del peso) hace perder músculo: mejor un déficit algo menor.');
   if (semana > 0.35) notas.push('En volumen, más de ~0,25-0,35 kg/semana suele ser grasa de más: con +5 % ya ganas músculo.');
   if (pctG < 20) notas.push(`La grasa queda en un ${r0(pctG)} % de las calorías. Las guías recomiendan no bajar del 20 % (≈${r0(o.kcal * 0.2 / 9)} g) de forma continuada por las hormonas; con 0,5 g/kg vas justo, sobre todo en déficit.`);
