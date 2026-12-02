@@ -108,6 +108,7 @@
     <div class="anillo" id="anillo"></div>
     <div id="barrasHoy"></div>
   </div></div>
+  <div class="card fila entre" id="desFijo" style="display:none"></div>
   <div class="card" id="recientesCard" hidden><h3>Repetir algo reciente</h3><div class="recientes" id="recientes"></div></div>
   <div id="comidasHoy"></div>
   <button class="fab" id="fab" aria-label="Añadir comida">+</button>
@@ -322,9 +323,10 @@ function pintaHoy() {
     || `<div class="card suave" style="text-align:center;padding:28px 16px">Todavía no hay nada ${diaVista === hoyISO() ? 'hoy' : 'este día'}.<br>Pulsa <b style="color:var(--texto)">+</b> para añadir una comida con foto o texto.</div>`;
   // recientes (únicos por nombre, últimos 12)
   const vistos = new Set(), rec = [];
-  for (const e of [...D.entradas].reverse()) { const k = e.nombre.toLowerCase(); if (!vistos.has(k)) { vistos.add(k); rec.push(e); } if (rec.length >= 12) break; }
+  for (const e of [...D.entradas].reverse()) { if (e.fijo) continue; const k = e.nombre.toLowerCase(); if (!vistos.has(k)) { vistos.add(k); rec.push(e); } if (rec.length >= 12) break; }
   $('#recientesCard').hidden = !rec.length;
   $('#recientes').innerHTML = rec.map((e) => `<button data-rep="${e.id}">${ESC(e.nombre)}<small>${r0(e.kcal)} kcal · P${r0(e.p)}</small></button>`).join('');
+  pintaDesFijo();
   const o2 = objetivo(); $('#objCab').textContent = `${o2.kcal} kcal · P${o2.p} C${o2.c} G${o2.g}`;
 }
 $('#diaAnt').onclick = () => { diaVista = sumaDias(diaVista, -1); pintaHoy(); };
@@ -738,6 +740,35 @@ $$('nav.tabs button').forEach((b) => b.addEventListener('click', () => {
   $$('nav.tabs button').forEach((x) => x.classList.toggle('on', x === b)); $$('main section').forEach((s) => s.classList.toggle('on', s.id === b.dataset.s));
   $('#fab').style.display = b.dataset.s === 'hoy' ? '' : 'none'; pintaTodo(); scrollTo(0, 0); }));
 function pintaTodo() { pintaHoy(); pintaProductos(); pintaResumen(); pintaObjetivo(); pintaDietas(); pintaAjustes(); }
+// ---------------- desayuno de siempre (15 g avena + 35 g crema de arroz) ----------------
+// Los dos alimentos son productos normales: si cambias su etiqueta en «Productos», el desayuno usa los valores nuevos.
+if (!D.desayunoFijo) {
+  const asegura = (id, datos) => { const ya = D.productos.find((p) => NORM(p.nombre) === NORM(datos.nombre)); if (ya) return ya.id; D.productos.push({ id, marca: '', unidad: 'g', fibra: 0, racion: '', racionG: 0, foto: '', usos: 0, ...datos }); return id; };
+  D.desayunoFijo = [
+    { prodId: asegura('p_avena', { nombre: 'Copos de avena', kcal: 372, p: 13.5, c: 58.7, g: 7, fibra: 10 }), g: 15 },
+    { prodId: asegura('p_cremaarroz', { nombre: 'Crema de arroz', kcal: 366, p: 7, c: 80, g: 0.9, fibra: 1 }), g: 35 },
+  ];
+  guardar();
+}
+function desFijoItems() { return (D.desayunoFijo || []).map((x) => { const p = prodPor(x.prodId); return p && itemDeProd(p, x.g); }).filter(Boolean); }
+function pintaDesFijo() {
+  const its = desFijoItems(), el = $('#desFijo'); el.style.display = its.length ? '' : 'none'; if (!its.length) return;
+  const ya = D.entradas.find((e) => e.fecha === diaVista && e.fijo === 'desayuno'), k = its.reduce((a, i) => a + i.kcal, 0);
+  el.innerHTML = `<div style="min-width:0"><b>☕ Desayuno de siempre</b><div class="suave peq">${its.map((i) => `${r0(i.gramos)} g ${ESC(prodPor(i.prodId).nombre.toLowerCase())}`).join(' + ')} · ${r0(k)} kcal</div></div>
+    <button class="btn mini ${ya ? 'ok' : 'pri'}" id="desFijoBtn" style="flex:none">${ya ? '✓ Puesto · Quitar' : '+ Añadir'}</button>`;
+  $('#desFijoBtn').onclick = () => {
+    if (ya) { D.entradas = D.entradas.filter((e) => e !== ya); toast('Desayuno quitado'); }
+    else {
+      const s = { gramos: 0, kcal: 0, proteina: 0, grasa: 0, carbohidratos: 0, fibra: 0 }; its.forEach((it) => Object.keys(s).forEach((q) => { s[q] += +it[q] || 0; }));
+      D.entradas.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), fecha: diaVista, comida: 'Desayuno', nombre: 'Desayuno de siempre', gramos: r1(s.gramos), kcal: r1(s.kcal), p: r1(s.proteina), g: r1(s.grasa), c: r1(s.carbohidratos), fibra: r1(s.fibra),
+        items: its, foto: '', texto: '', notas: '', fijo: 'desayuno' });
+      D.entradas.sort((a, b2) => (a.fecha + COMIDAS.indexOf(a.comida)) < (b2.fecha + COMIDAS.indexOf(b2.comida)) ? -1 : 1);
+      toast('Desayuno añadido ✓');
+    }
+    guardar(); pintaTodo();
+  };
+}
+
 pintaTodo();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
